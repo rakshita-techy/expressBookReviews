@@ -1,10 +1,14 @@
 
+
 const express = require('express');
+const axios = require('axios');
 let books = require("./booksdb.js");
 let isValid = require("./auth_users.js").isValid;
 let users = require("./auth_users.js").users;
 
 const public_users = express.Router();
+
+const API_URL = "http://127.0.0.1:5000";
 
 // Register a new user
 public_users.post("/register", (req, res) => {
@@ -30,47 +34,70 @@ public_users.post("/register", (req, res) => {
 });
 
 // Get all books
-public_users.get('/', function (req, res) {
-    return res.json(books);
+public_users.get('/', (req, res) => {
+    Promise.resolve(books)
+        .then(data => res.json(data))
+        .catch(error => res.status(500).json({
+            message: error.message
+        }));
 });
 
-// Get book by ISBN
-public_users.get('/isbn/:isbn', function (req, res) {
-    const isbn = req.params.isbn;
+// Get book by ISBN using Axios
+public_users.get('/isbn/:isbn', async (req, res) => {
+    try {
+        const response = await axios.get(API_URL + "/");
+        const book = response.data[req.params.isbn];
 
-    if (books[isbn]) {
-        return res.json(books[isbn]);
+        if (!book) {
+            return res.status(404).json({
+                message: "Book not found"
+            });
+        }
+
+        return res.json(book);
+    } catch (error) {
+        return res.status(500).json({
+            message: error.message
+        });
     }
-
-    return res.status(404).json({
-        message: "Book not found"
-    });
 });
 
-// Get books by author
-public_users.get('/author/:author', function (req, res) {
-    const author = req.params.author.toLowerCase();
+// Get books by author using Axios
+public_users.get('/author/:author', async (req, res) => {
+    try {
+        const response = await axios.get(API_URL + "/");
 
-    const result = Object.values(books).filter(book =>
-        book.author.toLowerCase() === author
-    );
+        const result = Object.values(response.data).filter(book =>
+            book.author.toLowerCase() === req.params.author.toLowerCase()
+        );
 
-    return res.json(result);
+        return res.json(result);
+    } catch (error) {
+        return res.status(500).json({
+            message: error.message
+        });
+    }
 });
 
-// Get books by title
-public_users.get('/title/:title', function (req, res) {
-    const title = req.params.title.toLowerCase();
+// Get books by title using Axios
+public_users.get('/title/:title', async (req, res) => {
+    try {
+        const response = await axios.get(API_URL + "/");
 
-    const result = Object.values(books).filter(book =>
-        book.title.toLowerCase() === title
-    );
+        const result = Object.values(response.data).filter(book =>
+            book.title.toLowerCase().includes(req.params.title.toLowerCase())
+        );
 
-    return res.json(result);
+        return res.json(result);
+    } catch (error) {
+        return res.status(500).json({
+            message: error.message
+        });
+    }
 });
 
 // Get book reviews
-public_users.get('/review/:isbn', function (req, res) {
+public_users.get('/review/:isbn', (req, res) => {
     const isbn = req.params.isbn;
 
     if (books[isbn]) {
@@ -83,4 +110,3 @@ public_users.get('/review/:isbn', function (req, res) {
 });
 
 module.exports.general = public_users;
-
