@@ -1,121 +1,90 @@
+
 const express = require('express');
 const axios = require('axios');
-
-let books = require('./booksdb.js');
+let books = require("./booksdb.js");
+let isValid = require("./auth_users.js").isValid;
+let users = require("./auth_users.js").users;
 
 const public_users = express.Router();
 
-// 1. Get all books
-public_users.get('/', function (req, res) {
-    res.status(200).json(books);
-});
+const API_URL = "http://127.0.0.1:5000";
 
-// 2. Get book by ISBN
-public_users.get('/isbn/:isbn', function (req, res) {
-    const isbn = req.params.isbn;
+// Register user
+public_users.post("/register", (req, res) => {
+    const { username, password } = req.body;
 
-    if (books[isbn]) {
-        return res.status(200).json(books[isbn]);
+    if (!username || !password) {
+        return res.status(400).json({ message: "Username and password are required" });
     }
 
-    const book = Object.values(books).find(
-        b => String(b.isbn) === isbn
-    );
-
-    if (book) {
-        return res.status(200).json(book);
+    if (isValid(username)) {
+        return res.status(409).json({ message: "User already exists" });
     }
 
-    res.status(404).json({ message: 'Book not found' });
+    users.push({ username, password });
+    return res.status(200).json({ message: "User successfully registered" });
 });
 
-// 3. Get books by author
-public_users.get('/author/:author', function (req, res) {
-    const author = req.params.author.toLowerCase();
-
-    const result = Object.values(books).filter(
-        book => book.author.toLowerCase() === author
-    );
-
-    res.status(200).json(result);
+// Get all books
+public_users.get('/', (req, res) => {
+    Promise.resolve(books)
+        .then(data => res.json(data))
+        .catch(err => res.status(500).json({ message: err.message }));
 });
-
-// 4. Get books by title
-public_users.get('/title/:title', function (req, res) {
-    const title = req.params.title.toLowerCase();
-
-    const result = Object.values(books).filter(
-        book => book.title.toLowerCase().includes(title)
-    );
-
-    res.status(200).json(result);
-});
-
-// 5. Get book reviews
-public_users.get('/review/:isbn', function (req, res) {
-    const isbn = req.params.isbn;
-
-    if (books[isbn]) {
-        return res.status(200).json(books[isbn].reviews);
-    }
-
-    res.status(404).json({ message: 'Book not found' });
-});
-
-
-// AXIOS IMPLEMENTATION USING ASYNC/AWAIT
-
-const BASE_URL = 'http://localhost:5000';
-
-// Get all books using Axios
-async function getAllBooks() {
-    try {
-        const response = await axios.get(BASE_URL + '/');
-        console.log(response.data);
-    } catch (error) {
-        console.log(error.message);
-    }
-}
 
 // Get book by ISBN using Axios
-async function getBooksByISBN(isbn) {
+public_users.get('/isbn/:isbn', async (req, res) => {
     try {
-        const response = await axios.get(
-            BASE_URL + '/isbn/' + isbn
-        );
-        console.log(response.data);
+        const response = await axios.get(API_URL + "/");
+        const book = response.data[req.params.isbn];
+
+        if (!book) {
+            return res.status(404).json({ message: "Book not found" });
+        }
+
+        return res.json(book);
     } catch (error) {
-        console.log(error.message);
+        return res.status(500).json({ message: error.message });
     }
-}
+});
 
 // Get books by author using Axios
-async function getBooksByAuthor(author) {
+public_users.get('/author/:author', async (req, res) => {
     try {
-        const response = await axios.get(
-            BASE_URL + '/author/' + encodeURIComponent(author)
+        const response = await axios.get(API_URL + "/");
+        const result = Object.values(response.data).filter(book =>
+            book.author.toLowerCase() === req.params.author.toLowerCase()
         );
-        console.log(response.data);
+
+        return res.json(result);
     } catch (error) {
-        console.log(error.message);
+        return res.status(500).json({ message: error.message });
     }
-}
+});
 
 // Get books by title using Axios
-async function getBooksByTitle(title) {
+public_users.get('/title/:title', async (req, res) => {
     try {
-        const response = await axios.get(
-            BASE_URL + '/title/' + encodeURIComponent(title)
+        const response = await axios.get(API_URL + "/");
+        const result = Object.values(response.data).filter(book =>
+            book.title.toLowerCase().includes(req.params.title.toLowerCase())
         );
-        console.log(response.data);
+
+        return res.json(result);
     } catch (error) {
-        console.log(error.message);
+        return res.status(500).json({ message: error.message });
     }
-}
+});
+
+// Get book reviews
+public_users.get('/review/:isbn', (req, res) => {
+    const isbn = req.params.isbn;
+
+    if (books[isbn]) {
+        return res.json(books[isbn].reviews);
+    }
+
+    return res.status(404).json({ message: "Book not found" });
+});
 
 module.exports.general = public_users;
-
-module.exports.getAllBooks = getAllBooks;
-module.exports.getBooksByISBN = getBooksByISBN;
-module.exports.getBooksByAuthor = getBooksByAuthor;
-module.exports.getBooksByTitle = getBooksByTitle;
